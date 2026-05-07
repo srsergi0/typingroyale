@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --font-outfit: "Outfit", sans-serif;
+  --font-serif: "Lora", serif;
+  --font-mono: "JetBrains Mono", monospace;
+  
+  --color-bg-cream: #f7f2e8;
+  --color-text-muted: #8c8c8c;
+  --color-text-main: #4a4a4a;
+  --color-text-correct: #2d6a4f;
+  --color-text-error: #c94c4c;
+  --color-accent: #d97706;
+}
+
+@layer base {
+  body {
+    @apply bg-[#1a1a1a] text-text-main font-outfit overflow-hidden;
+  }
+}
+
+@layer utilities {
+  .screen-shake {
+    animation: shake 0.2s cubic-bezier(.36,.07,.19,.97) both;
+  }
+}
+
+/* Combat Visuals */
+.low-health-vignette {
+  box-shadow: inset 0 0 100px rgba(201, 76, 76, 0.4) !important;
+  border: 2px solid rgba(201, 76, 76, 0.6) !important;
+  animation: pulse-red 1s infinite alternate;
+}
+
+@keyframes pulse-red {
+  from { box-shadow: inset 0 0 50px rgba(201, 76, 76, 0.2); }
+  to { box-shadow: inset 0 0 120px rgba(201, 76, 76, 0.5); }
+}
+
+.glitch-flash-effect {
+  animation: glitch-flash 0.15s 4;
+}
+
+@keyframes glitch-flash {
+  0% { background-color: #f7f2e8; }
+  50% { background-color: rgba(201, 76, 76, 0.3); }
+  100% { background-color: #f7f2e8; }
+}
+
+@keyframes shake {
+  10%, 90% { transform: translate3d(-0.5px, 0, 0); }
+  20%, 80% { transform: translate3d(1px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-1px, 0, 0); }
+  40%, 60% { transform: translate3d(1px, 0, 0); }
+}
+
+.char-pop {
+  animation: pop 0.1s ease-out;
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}

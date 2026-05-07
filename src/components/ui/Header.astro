@@ -1,0 +1,42 @@
+---
+---
+<div class="flex flex-col gap-6 mb-10">
+	<div class="flex justify-between items-start">
+		<div>
+			<div class="font-mono text-xs uppercase text-[#8c8c8c] tracking-[2px] mb-2 opacity-60 flex items-center gap-2">
+				<span class="w-2 h-2 bg-[#c94c4c] rounded-full animate-pulse"></span>
+				Protocolo Battle Royale
+			</div>
+			<h1 class="text-3xl font-medium text-[#4a4a4a] font-mono">
+				TYPING_ROYALE
+			</h1>
+		</div>
+		
+		<div class="flex gap-10 text-right font-mono">
+			<div>
+				<div class="text-[10px] text-[#8c8c8c] uppercase tracking-wider">Supervivientes</div>
+				<div id="players-alive" class="text-2xl text-[#c94c4c]">100</div>
+			</div>
+			<div>
+				<div class="text-[10px] text-[#8c8c8c] uppercase tracking-wider">Rango</div>
+				<div id="player-rank" class="text-2xl text-[#4a4a4a]">#100</div>
+			</div>
+			<div>
+				<div class="text-[10px] text-[#8c8c8c] uppercase tracking-wider">WPM</div>
+				<div id="wpm-counter" class="text-2xl text-[#d97706]">0</div>
+			</div>
+			<div>
+				<div class="text-[10px] text-[#8c8c8c] uppercase tracking-wider">Amenaza</div>
+				<div id="threat-level" class="text-2xl text-[#c94c4c] font-bold">BAJA</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="relative h-1 bg-black/5 rounded-full overflow-hidden">
+		<div 
+			id="health-bar" 
+			class="absolute top-0 left-0 h-full bg-[#2d6a4f] transition-all duration-100 ease-linear"
+			style="width: 100%"
+		></div>
+	</div>
+</div>

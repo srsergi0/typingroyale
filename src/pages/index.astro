@@ -1,17 +1,294 @@
 ---
-
+import MainLayout from '../layouts/MainLayout.astro';
+import Header from '../components/ui/Header.astro';
+import TypingArea from '../components/game/TypingArea.astro';
+import KillFeed from '../components/ui/KillFeed.astro';
+import { PASSAGE } from '../constants/game';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<MainLayout title="Typing Royale | Battle Royale Protocol">
+	<main 
+		id="game-viewport" 
+		class="bg-[#f7f2e8] w-[95vw] max-w-[1000px] h-[85vh] rounded-[32px] relative p-16 shadow-2xl flex flex-col overflow-hidden"
+	>
+		<Header />
+		<TypingArea text={PASSAGE} />
+		<KillFeed />
+	</main>
+
+	<script>
+		import { ParagraphTypingEngine, type GameState } from '../lib/combat-engine';
+		import { PASSAGE, GAME_CONFIG } from '../constants/game';
+
+		const viewport = document.getElementById('game-viewport') as HTMLElement;
+		const charElements = Array.from(document.querySelectorAll('.char')) as HTMLElement[];
+		const cursor = document.getElementById('cursor') as HTMLElement;
+		const healthBar = document.getElementById('health-bar') as HTMLElement;
+		const wpmCounter = document.getElementById('wpm-counter') as HTMLElement;
+		const threatLevelEl = document.getElementById('threat-level') as HTMLElement;
+		const playersAliveEl = document.getElementById('players-alive') as HTMLElement;
+		const playerRankEl = document.getElementById('player-rank') as HTMLElement;
+		const killfeedContainer = document.getElementById('killfeed-container') as HTMLElement;
+		const typingInput = document.getElementById('typing-input') as HTMLInputElement;
+		const gameOverOverlay = document.getElementById('game-over-overlay') as HTMLElement;
+		const finalStats = document.getElementById('final-stats') as HTMLElement;
+		const targetWord = document.getElementById('text-display') as HTMLElement;
+
+		// Royale State
+		let playersAlive = 100;
+		let playerRank = 100;
+		const botNames = ["Alpha", "Cipher", "Vortex", "Neon", "Shadow", "Ghost", "Echo", "Flux", "Onyx", "Rogue"];
+		const killCauses = ["Errores", "Tiempo Agotado", "Fallo del Sistema", "Error de Protocolo", "Deriva Neural"];
+
+		function updateRoyale() {
+			if (playersAlive > 1 && Math.random() < 0.3) {
+				playersAlive--;
+				playersAliveEl.innerText = playersAlive.toString();
+				playerRank = Math.min(playerRank, playersAlive);
+				playerRankEl.innerText = `#${playerRank}`;
+
+				// --- NEURAL DIRECTOR: Adaptive Pacing only ---
+				const currentWpm = parseInt(wpmCounter.innerText || "0");
+				
+				// Update Threat Level UI
+				if (currentWpm > 120) { threatLevelEl.innerText = "CRÍTICA"; threatLevelEl.className = "text-2xl text-[#c94c4c] font-bold animate-pulse"; }
+				else if (currentWpm > 90) { threatLevelEl.innerText = "ALTA"; threatLevelEl.className = "text-2xl text-[#c94c4c] font-bold"; }
+				else if (currentWpm > 60) { threatLevelEl.innerText = "MEDIA"; threatLevelEl.className = "text-2xl text-[#d97706] font-bold"; }
+				else { threatLevelEl.innerText = "BAJA"; threatLevelEl.className = "text-2xl text-[#4a4a4a] font-bold"; }
+
+				// 2. Circle Intensity Simulation
+				const circleIntensity = 1 + ( (100 - playersAlive) / 100 );
+				(engine as any).externalDrainBonus = circleIntensity;
+
+				// Add to killfeed
+				const name = botNames[Math.floor(Math.random() * botNames.length)] + "_" + Math.floor(Math.random() * 999);
+				const cause = killCauses[Math.floor(Math.random() * killCauses.length)];
+				
+				const entry = document.createElement('div');
+				entry.className = 'kill-entry';
+				entry.innerHTML = `<span class="player">${name}</span> <span class="cause">eliminado por ${cause}</span>`;
+				killfeedContainer.prepend(entry);
+
+				if (killfeedContainer.children.length > 8) {
+					killfeedContainer.lastElementChild?.remove();
+				}
+			}
+		}
+
+		function simulateIncomingAttack() {
+			// Disabled as per user request
+		}
+
+		function triggerCounterAttack() {
+			// Disabled as per user request
+		}
+
+		let royaleInterval: any = null;
+		function startRoyale() {
+			if (royaleInterval) return;
+			royaleInterval = setInterval(updateRoyale, 2500);
+		}
+
+		function stopRoyale() {
+			if (royaleInterval) clearInterval(royaleInterval);
+			royaleInterval = null;
+		}
+
+		let audioCtx: AudioContext;
+		let mechSoundBuffer: AudioBuffer | null = null;
+		let mechConfig: any = null;
+		const SOUND_PACKS = ['cherrymx-black-pbt', 'cherrymx-brown-abs'];
+
+		async function initAudio() {
+			if (!audioCtx) audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+			if (audioCtx.state === 'suspended') await audioCtx.resume();
+			
+			if (!mechSoundBuffer) {
+				// Use localStorage to alternate packs on refresh
+				let lastIndex = parseInt(localStorage.getItem('mech_sound_index') || '0');
+				const nextIndex = (lastIndex + 1) % SOUND_PACKS.length;
+				localStorage.setItem('mech_sound_index', nextIndex.toString());
+				
+				const selectedPack = SOUND_PACKS[nextIndex];
+				console.log('Active Sound Pack:', selectedPack);
+				
+				try {
+					const [configRes, soundRes] = await Promise.all([
+						fetch(`/sound/${selectedPack}/config.json`),
+						fetch(`/sound/${selectedPack}/sound.ogg`)
+					]);
+					mechConfig = await configRes.json();
+					const arrayBuffer = await soundRes.arrayBuffer();
+					mechSoundBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+				} catch (e) {
+					console.error('Failed to load mech sounds:', e);
+				}
+			}
+		}
+
+		function playMechSound(keyCode: number) {
+			if (!audioCtx || !mechSoundBuffer || !mechConfig) return;
+
+			let define = mechConfig.defines[keyCode.toString()];
+			
+			if (!define) {
+				const randomKey = Math.floor(Math.random() * 26) + 1;
+				define = mechConfig.defines[randomKey.toString()];
+			}
+
+			if (!define) return;
+
+			const [offsetMs, durationMs] = define;
+			const source = audioCtx.createBufferSource();
+			source.buffer = mechSoundBuffer;
+			
+			const gain = audioCtx.createGain();
+			gain.gain.value = 0.4;
+			
+			source.connect(gain);
+			gain.connect(audioCtx.destination);
+			
+			source.start(0, offsetMs / 1000, durationMs / 1000);
+		}
+
+		function triggerJuice(type: 'correct' | 'error' | 'word-complete' | 'death', keyCode?: number) {
+			if (keyCode !== undefined) playMechSound(keyCode);
+
+			switch(type) {
+				case 'correct':
+					// Char pop zoom removed as per user request
+					break;
+				case 'word-complete':
+					// Screen shake removed as per user request
+					triggerCounterAttack();
+					break;
+				case 'error':
+					viewport.style.backgroundColor = '#fff0f0';
+					setTimeout(() => viewport.style.backgroundColor = '#f7f2e8', 100);
+					break;
+			}
+		}
+
+		function updateUI(state: GameState) {
+			// Update Characters
+			charElements.forEach((el, i) => {
+				if (i < state.index) {
+					// We only mark them if they were correct, but the engine handles correctness.
+					// Actually, the engine's handleInput already adds classes to the DOM if we passed them.
+					// Let's do it manually here for cleaner separation.
+				}
+			});
+
+			// Cursor
+			const currentChar = charElements[state.index];
+			if (currentChar) {
+				cursor.style.transform = `translate(${currentChar.offsetLeft}px, ${currentChar.offsetTop}px)`;
+			} else if (charElements.length > 0) {
+				const lastChar = charElements[charElements.length - 1];
+				cursor.style.transform = `translate(${lastChar.offsetLeft + lastChar.offsetWidth}px, ${lastChar.offsetTop}px)`;
+			}
+
+			// Stats
+			wpmCounter.innerText = state.wpm.toString();
+			
+			if (state.started && !state.gameOver) {
+				startRoyale();
+			}
+
+			if (state.gameOver) {
+				stopRoyale();
+			}
+			
+			// Health
+			const healthPercent = (state.health / GAME_CONFIG.MAX_HEALTH) * 100;
+			healthBar.style.width = `${healthPercent}%`;
+			healthBar.style.background = state.health < 5 ? '#c94c4c' : '#2d6a4f';
+
+			// Low Health Vignette
+			if (state.health < 5 && state.started && !state.gameOver) {
+				viewport.classList.add('low-health-vignette');
+			} else {
+				viewport.classList.remove('low-health-vignette');
+			}
+
+			if (state.gameOver) {
+				gameOverOverlay.classList.remove('hidden');
+				finalStats.innerText = `RANGO: #${playerRank} • VELOCIDAD: ${state.wpm} WPM`;
+			} else {
+				gameOverOverlay.classList.add('hidden');
+			}
+		}
+
+		const engine = new ParagraphTypingEngine(PASSAGE, updateUI, (type) => triggerJuice(type));
+
+		typingInput.addEventListener('input', (e: any) => {
+			// Trigger audio init in background if not already done
+			initAudio().catch(console.error);
+
+			const val = e.target.value;
+			if (val.length > 0) {
+				const char = val[val.length - 1];
+				const idx = engine.getCurrentIndex();
+				
+				if (idx < PASSAGE.length) {
+					const expected = PASSAGE[idx];
+					const el = charElements[idx];
+					
+					const isCorrect = char === expected;
+					triggerJuice(isCorrect ? 'correct' : 'error', 0); 
+					
+					if (isCorrect) {
+						el.classList.add('correct');
+						el.classList.remove('incorrect');
+					} else {
+						el.classList.add('incorrect');
+						el.classList.remove('correct');
+					}
+					
+					engine.handleInput(char);
+				}
+				typingInput.value = '';
+			}
+		});
+
+		window.addEventListener('keydown', (e) => {
+			initAudio().catch(console.error);
+			
+			// Map some common keycodes for MechVibes
+			// 57 = Space, 28 = Enter, 14 = Backspace
+			let mechKeyCode = 0;
+			if (e.code === 'Space') mechKeyCode = 57;
+			else if (e.code === 'Enter') mechKeyCode = 28;
+			else {
+				// Random letter sound for others
+				mechKeyCode = Math.floor(Math.random() * 26) + 1;
+			}
+
+			if (e.code === 'Space' && engine.isGameOver()) {
+				e.preventDefault(); // Prevent space from entering input
+				engine.reset();
+				playersAlive = 100;
+				playerRank = 100;
+				playersAliveEl.innerText = "100";
+				playerRankEl.innerText = "#100";
+				killfeedContainer.innerHTML = "";
+				charElements.forEach(el => el.classList.remove('correct', 'incorrect'));
+				typingInput.value = '';
+				typingInput.focus();
+			}
+
+			if (e.code === 'Space') {
+				playMechSound(57);
+			}
+
+			typingInput.focus();
+		});
+
+		document.addEventListener('click', () => {
+			initAudio();
+			typingInput.focus();
+		});
+		
+		engine.reset();
+	</script>
+</MainLayout>

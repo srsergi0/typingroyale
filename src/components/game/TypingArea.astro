@@ -1,0 +1,51 @@
+---
+interface Props {
+	text: string;
+}
+
+const { text } = Astro.props;
+---
+
+<div class="relative flex-grow flex flex-col items-center justify-center">
+	<div 
+		id="game-over-overlay" 
+		class="absolute inset-0 bg-[#f7f2e8]/90 z-50 flex flex-col items-center justify-center hidden backdrop-blur-sm rounded-[32px]"
+	>
+		<h2 class="text-5xl font-medium text-[#c94c4c] mb-4 font-mono uppercase tracking-tighter">SISTEMA AGOTADO</h2>
+		<p class="text-[#8c8c8c] font-mono mb-8 text-sm tracking-[2px]">PULSA ESPACIO PARA REINICIAR</p>
+		<div id="final-stats" class="text-[#4a4a4a] font-mono text-xl border-t border-black/5 pt-4"></div>
+	</div>
+
+	<div 
+		id="text-display" 
+		class="font-serif text-[32px] leading-[1.6] text-[#8c8c8c]/40 relative select-none max-w-[850px] mx-auto w-full transition-all"
+	>
+		<div 
+			id="cursor" 
+			class="absolute w-[2px] h-[1.2em] bg-[#d97706] left-0 top-[0.2em] animate-pulse transition-transform duration-100 ease-out z-10"
+		></div>
+		{text.split('').map((char) => (
+			<span class="char relative inline">{char}</span>
+		))}
+	</div>
+
+	<input 
+		type="text" 
+		id="typing-input" 
+		class="absolute opacity-0 pointer-events-none" 
+		autofocus 
+		autocomplete="off" 
+		autocorrect="off" 
+		autocapitalize="off" 
+		spellcheck="false"
+	/>
+</div>
+
+<style is:global>
+	.char.correct {
+		@apply text-[#2d6a4f] opacity-100;
+	}
+	.char.incorrect {
+		@apply text-[#c94c4c] underline opacity-100;
+	}
+</style>
